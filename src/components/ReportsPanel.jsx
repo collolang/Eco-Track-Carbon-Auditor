@@ -1,17 +1,76 @@
+import { useState, useEffect } from 'react';
 import { FileText, Download, Leaf, TrendingDown, Recycle } from 'lucide-react';
+import { reportsApi } from '../services/api';
 
 function ReportsPanel() {
-  const emissionData = [
-    { category: 'Electricity', amount: 150.2, icon: Leaf, color: 'green' },
-    { category: 'Transport', amount: 122.5, icon: TrendingDown, color: 'blue' },
-    { category: 'Waste', amount: 49.7, icon: Recycle, color: 'amber' },
-  ];
+  const [loading, setLoading] = useState(true);
+  const [reportData, setReportData] = useState(null);
+  const [error, setError] = useState(null);
+  const currentMonth = new Date().toLocaleString('default', { month: 'long' });
+  const currentYear = new Date().getFullYear();
 
-  const recommendations = [
-    'Switch to renewable energy sources.',
-    'Reduce fuel usage by carpooling.',
-    'Increase recycling efforts.',
-  ];
+  // Fetch report data from API
+  useEffect(() => {
+    const fetchReportData = async () => {
+      try {
+        setLoading(true);
+        const data = await reportsApi.generateReport(currentMonth, currentYear);
+        setReportData(data);
+      } catch (err) {
+        console.error('Error fetching report data:', err);
+        setError('Failed to load report data. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchReportData();
+  }, [currentMonth, currentYear]);
+
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Reports</h1>
+          <p className="text-gray-600 mt-2">Your Monthly Report</p>
+        </div>
+        <div className="bg-white rounded-xl shadow-sm p-6 text-center">
+          <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading report data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Reports</h1>
+          <p className="text-gray-600 mt-2">Your Monthly Report</p>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <p className="text-red-700 font-medium">{error}</p>
+          <button 
+            onClick={() => window.location.reload()}
+            className="mt-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const emissionData = reportData ? [
+    { category: 'Electricity', amount: reportData.emissions.electricity.amount, icon: Leaf, color: 'green' },
+    { category: 'Transport', amount: reportData.emissions.transport.amount, icon: TrendingDown, color: 'blue' },
+    { category: 'Waste', amount: reportData.emissions.waste.amount, icon: Recycle, color: 'amber' },
+  ] : [];
+
+  const recommendations = reportData?.recommendations?.map(r => r.suggestion) || [];
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -22,17 +81,21 @@ function ReportsPanel() {
 
       <div className="bg-white rounded-xl shadow-sm p-6">
         <div className="mb-6">
-          <h2 className="text-xl font-semibold text-gray-800">Report for April 202X</h2>
+          <h2 className="text-xl font-semibold text-gray-800">
+            Report for {reportData?.period || `${currentMonth} ${currentYear}`}
+          </h2>
         </div>
 
         <div className="bg-linear-to-r from-green-400 to-green-600 rounded-xl p-6 text-white relative overflow-hidden mb-6">
           <div className="relative z-10">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-2xl font-bold mb-2">Total Emissions: 320.4 kg CO₂</h3>
+                <h3 className="text-2xl font-bold mb-2">
+                  Total Emissions: {reportData?.emissions?.total?.amount || 0} kg CO₂
+                </h3>
                 <div className="flex items-center space-x-2">
                   <span className="bg-white bg-opacity-20 px-3 py-1 rounded-full text-sm font-medium">
-                    Green Score: B
+                    Green Score: {reportData?.greenScore?.score || 'N/A'}
                   </span>
                 </div>
               </div>

@@ -1,67 +1,51 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Download, FileText, Calendar, Building, Users, TrendingDown, AlertTriangle, CheckCircle } from 'lucide-react';
+import { reportsApi } from '../services/api';
 
 function PDFReportGenerator() {
-  const [selectedMonth, setSelectedMonth] = useState('April 2024');
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const date = new Date();
+    return `${date.toLocaleString('default', { month: 'long' })} ${date.getFullYear()}`;
+  });
   const [isGenerating, setIsGenerating] = useState(false);
-  const reportIdRef = useState(() => `ECO-${Date.now()}`);
+  const [reportData, setReportData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const reportIdRef = useRef(`ECO-${Date.now()}`);
 
-  const reportData = {
-    company: {
-      name: 'XYZ Traders',
-      industry: 'Retail',
-      location: 'Nairobi, Kenya',
-      employees: 50,
-      registrationNumber: 'BN/2024/12345'
-    },
-    period: selectedMonth,
-    emissions: {
-      electricity: { amount: 150.2, unit: 'kg CO₂', percentage: 47 },
-      transport: { amount: 120.5, unit: 'kg CO₂', percentage: 37 },
-      waste: { amount: 49.7, unit: 'kg CO₂', percentage: 16 },
-      total: { amount: 320.4, unit: 'kg CO₂' }
-    },
-    greenScore: {
-      score: 'B',
-      color: 'blue',
-      description: 'Good - On the right track',
-      emissionsPerEmployee: 6.4
-    },
-    recommendations: [
-      {
-        category: 'Electricity',
-        priority: 'High',
-        suggestion: 'Switch to renewable energy sources or install solar panels',
-        potentialReduction: '15-25%',
-        impact: 'High'
-      },
-      {
-        category: 'Transport',
-        priority: 'Medium',
-        suggestion: 'Implement vehicle fleet optimization and route planning',
-        potentialReduction: '20-30%',
-        impact: 'Medium'
-      },
-      {
-        category: 'Waste',
-        priority: 'Medium',
-        suggestion: 'Increase recycling efforts and waste segregation',
-        potentialReduction: '20-30%',
-        impact: 'Medium'
-      }
-    ],
-    trends: {
-      currentVsLastMonth: '+5.2%',
-      currentVsLastYear: '-12.3%',
-      targetCompliance: 'Target: 300 kg CO₂/month',
-      status: 'Slightly above target'
-    }
+  // Parse month and year from selectedMonth
+  const parseSelectedMonth = () => {
+    const [month, year] = selectedMonth.split(' ');
+    return { month, year: parseInt(year) };
   };
+
+  // Fetch report data when month changes
+  useEffect(() => {
+    const fetchReportData = async () => {
+      try {
+        setLoading(true);
+        const { month, year } = parseSelectedMonth();
+        const data = await reportsApi.generateReport(month, year);
+        setReportData(data);
+        reportIdRef.current = `ECO-${Date.now()}`;
+      } catch (err) {
+        console.error('Error fetching report data:', err);
+        setError('Failed to load report data. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchReportData();
+  }, [selectedMonth]);
 
   const months = [
     'January 2024', 'February 2024', 'March 2024', 'April 2024',
     'May 2024', 'June 2024', 'July 2024', 'August 2024',
-    'September 2024', 'October 2024', 'November 2024', 'December 2024'
+    'September 2024', 'October 2024', 'November 2024', 'December 2024',
+    'January 2025', 'February 2025', 'March 2025', 'April 2025',
+    'May 2025', 'June 2025', 'July 2025', 'August 2025',
+    'September 2025', 'October 2025', 'November 2025', 'December 2025'
   ];
 
   const handleGeneratePDF = () => {
@@ -113,6 +97,47 @@ function PDFReportGenerator() {
     };
     return colors[priority] || 'bg-gray-100 text-gray-700 border-gray-200';
   };
+
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800">PDF Report Generator</h1>
+            <p className="text-gray-600 mt-2">Generate professional carbon footprint reports</p>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl shadow-sm p-12 text-center">
+          <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading report data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-800">PDF Report Generator</h1>
+            <p className="text-gray-600 mt-2">Generate professional carbon footprint reports</p>
+          </div>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <p className="text-red-700 font-medium">{error}</p>
+          <button 
+            onClick={() => window.location.reload()}
+            className="mt-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

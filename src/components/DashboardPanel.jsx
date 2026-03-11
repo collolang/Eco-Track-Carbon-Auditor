@@ -1,29 +1,77 @@
+import { useState, useEffect } from 'react';
 import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Leaf, TrendingDown } from 'lucide-react';
-
-const monthlyData = [
-  { month: 'Aug', emissions: 280 },
-  { month: 'Sep', emissions: 320 },
-  { month: 'Oct', emissions: 290 },
-  { month: 'Nov', emissions: 310 },
-  { month: 'Dec', emissions: 350 },
-  { month: 'Jan', emissions: 330 },
-  { month: 'Feb', emissions: 300 },
-  { month: 'Mar', emissions: 290 },
-  { month: 'Apr', emissions: 320 },
-  { month: 'May', emissions: 310 },
-  { month: 'Jun', emissions: 320 },
-];
-
-const breakdownData = [
-  { name: 'Electricity', value: 150.2, percentage: 47 },
-  { name: 'Transport', value: 120.5, percentage: 37 },
-  { name: 'Waste', value: 49.7, percentage: 16 },
-];
+import { emissionsApi } from '../services/api';
+import { calculateGreenScore } from '../utils/carbonCalculator';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b'];
 
 function DashboardPanel() {
+  const [loading, setLoading] = useState(true);
+  const [monthlyData, setMonthlyData] = useState([]);
+  const [breakdownData, setBreakdownData] = useState([]);
+  const [totalEmissions, setTotalEmissions] = useState(0);
+  const [error, setError] = useState(null);
+
+  // Fetch data from API
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const [monthly, breakdown, total] = await Promise.all([
+          emissionsApi.getMonthlyData(),
+          emissionsApi.getBreakdownData(),
+          emissionsApi.getTotalEmissions()
+        ]);
+        setMonthlyData(monthly);
+        setBreakdownData(breakdown);
+        setTotalEmissions(total);
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+        setError('Failed to load data. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const greenScore = calculateGreenScore(totalEmissions, 50);
+
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Welcome to EcoTrack!</h1>
+          <p className="text-gray-600 mt-2">Your Monthly Carbon Footprint</p>
+        </div>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Welcome to EcoTrack!</h1>
+          <p className="text-gray-600 mt-2">Your Monthly Carbon Footprint</p>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <p className="text-red-700 font-medium">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -35,10 +83,10 @@ function DashboardPanel() {
         <div className="relative z-10">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-bold mb-2">Total Emissions: 320.4 kg CO₂</h2>
+              <h2 className="text-2xl font-bold mb-2">Total Emissions: {totalEmissions} kg CO₂</h2>
               <div className="flex items-center space-x-2">
                 <span className="bg-white bg-opacity-20 px-3 py-1 rounded-full text-sm font-medium">
-                  Green Score: B Good
+                  Green Score: {greenScore.score} {greenScore.description}
                 </span>
               </div>
             </div>

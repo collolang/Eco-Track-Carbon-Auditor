@@ -1,49 +1,70 @@
+import { useState, useEffect } from 'react';
 import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Area, AreaChart } from 'recharts';
 import { Leaf, TrendingDown, TrendingUp, AlertTriangle, Target, Brain, Download } from 'lucide-react';
 import { calculateGreenScore, predictNextMonthEmissions, generateRecommendations } from '../utils/carbonCalculator';
+import { emissionsApi } from '../services/api';
 
 function EnhancedDashboardPanel() {
-  const companyData = {
-    name: 'XYZ Traders',
-    employees: 50,
-    industry: 'Retail'
-  };
+  const [loading, setLoading] = useState(true);
+  const [companyData, setCompanyData] = useState(null);
+  const [monthlyData, setMonthlyData] = useState([]);
+  const [breakdownData, setBreakdownData] = useState([]);
+  const [yearlyComparison, setYearlyComparison] = useState([]);
+  const [currentMonthEmissions, setCurrentMonthEmissions] = useState(0);
+  const [error, setError] = useState(null);
 
-  // Sample historical data for charts
-  const monthlyData = [
-    { month: 'Aug', emissions: 280, target: 300 },
-    { month: 'Sep', emissions: 320, target: 300 },
-    { month: 'Oct', emissions: 290, target: 300 },
-    { month: 'Nov', emissions: 310, target: 300 },
-    { month: 'Dec', emissions: 350, target: 300 },
-    { month: 'Jan', emissions: 330, target: 300 },
-    { month: 'Feb', emissions: 300, target: 300 },
-    { month: 'Mar', emissions: 290, target: 300 },
-    { month: 'Apr', emissions: 320, target: 300 },
-    { month: 'May', emissions: 310, target: 300 },
-    { month: 'Jun', emissions: 320, target: 300 },
-  ];
+  // Fetch all data from API
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Fetch all required data in parallel
+        const [monthly, breakdown, yearly, total] = await Promise.all([
+          emissionsApi.getMonthlyData(),
+          emissionsApi.getBreakdownData(),
+          emissionsApi.getYearlyComparison(),
+          emissionsApi.getTotalEmissions()
+        ]);
 
-  const breakdownData = [
-    { name: 'Electricity', value: 150.2, percentage: 47, color: '#10b981' },
-    { name: 'Transport', value: 120.5, percentage: 37, color: '#3b82f6' },
-    { name: 'Waste', value: 49.7, percentage: 16, color: '#f59e0b' },
-  ];
+        setMonthlyData(monthly);
+        setBreakdownData(breakdown);
+        setYearlyComparison(yearly);
+        setCurrentMonthEmissions(total);
 
-  const yearlyComparison = [
-    { year: '2022', emissions: 3800 },
-    { year: '2023', emissions: 3600 },
-    { year: '2024', emissions: 3400 },
-  ];
+        // Company data would typically come from user session/API
+        // For now, set default that can be updated via profile
+        setCompanyData({
+          name: 'Your Company',
+          employees: 50,
+          industry: 'Not Set'
+        });
+      } catch (err) {
+        console.error('Error fetching dashboard data:', err);
+        setError('Failed to load dashboard data. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  // Calculate current metrics
-  const currentMonthEmissions = 320.4;
-  const greenScore = calculateGreenScore(currentMonthEmissions, companyData.employees);
+    fetchDashboardData();
+  }, []);
+
+  // Calculate metrics from fetched data
+  const greenScore = companyData 
+    ? calculateGreenScore(currentMonthEmissions, companyData.employees || 50)
+    : { score: 'N/A', description: 'Set up company profile' };
+
   const prediction = predictNextMonthEmissions(monthlyData);
-  const recommendations = generateRecommendations(
-    { electricity: 150.2, transport: 120.5, waste: 49.7 },
-    greenScore
-  );
+  
+  // Calculate breakdown totals for recommendations
+  const emissionsBreakdown = breakdownData.reduce((acc, item) => {
+    acc[item.name.toLowerCase()] = item.value;
+    return acc;
+  }, { electricity: 0, transport: 0, waste: 0 });
+
+  const recommendations = generateRecommendations(emissionsBreakdown, greenScore);
 
   const getScoreColor = (score) => {
     const colors = {
@@ -60,6 +81,46 @@ function EnhancedDashboardPanel() {
       <TrendingDown className="w-4 h-4 text-green-600" /> : 
       <TrendingUp className="w-4 h-4 text-red-600" />;
   };
+
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Welcome to EcoTrack!</h1>
+          <p className="text-gray-600 mt-2">Your Monthly Carbon Footprint Analytics</p>
+        </div>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="w-12 h-12 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading dashboard data...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">Welcome to EcoTrack!</h1>
+          <p className="text-gray-600 mt-2">Your Monthly Carbon Footprint Analytics</p>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <p className="text-red-700 font-medium">{error}</p>
+          <button 
+            onClick={() => window.location.reload()}
+            className="mt-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
